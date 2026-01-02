@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reports - Simple POS</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.datatables.net/v/bs5/dt-2.0.8/datatables.min.css" rel="stylesheet">
+    <link href="https://cdn.datatables.net/buttons/3.0.2/css/buttons.bootstrap5.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+</head>
+<body>
+    <div class="container mt-5">
+        <div class="card">
+
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h3>Reports</h3>
+                <a href="index.php?view=dashboard" class="btn btn-secondary"> Close </a>
+            </div>
+
+            <div class="card-body">
+                <p>Welcome to the Reports section. Select a report from the options below:</p>
+                <div class="list-group">
+                    <a href="#salesReport" class="list-group-item list-group-item-action" data-bs-toggle="collapse" role="button">Sales Report</a>
+                    <div class="collapse mt-2" id="salesReport">
+                        <div class="card card-body">
+                            <h5>Sales Report Options</h5>
+                            <form id="salesReportForm" class="mb-3">
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label for="startDate" class="form-label">Start Date</label>
+                                        <input type="date" class="form-control" id="salesStartDate" name="start_date">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="endDate" class="form-label">End Date</label>
+                                        <input type="date" class="form-control" id="salesEndDate" name="end_date">
+                                    </div>
+                                    <div class="col-md-4 d-flex align-items-end">
+                                        <button type="submit" class="btn btn-primary w-100">Generate Sales Report</button>
+                                    </div>
+                                </div>
+                            </form>
+                            <div id="salesReportResults">
+                                <p>No sales data generated yet.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <a href="#shiftReport" class="list-group-item list-group-item-action mt-2" data-bs-toggle="collapse" role="button">Shift Summary Report</a>
+                    <div class="collapse mt-2" id="shiftReport">
+                        <div class="card card-body">
+                            <h5>Shift Summary Options</h5>
+                            <form id="shiftReportForm" class="mb-3">
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label for="shiftStartDate" class="form-label">Start Date</label>
+                                        <input type="date" class="form-control" id="shiftStartDate" name="start_date">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="shiftEndDate" class="form-label">End Date</label>
+                                        <input type="date" class="form-control" id="shiftEndDate" name="end_date">
+                                    </div>
+                                    <div class="col-md-4 d-flex align-items-end">
+                                        <button type="submit" class="btn btn-primary w-100">Generate Shift Report</button>
+                                    </div>
+                                </div>
+                            </form>
+                            <div id="shiftReportResults">
+                                <p>No shift data generated yet.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <a href="#stockReport" class="list-group-item list-group-item-action mt-2" data-bs-toggle="collapse" role="button">Current Stock Report</a>
+                    <div class="collapse mt-2" id="stockReport">
+                        <div class="card card-body">
+                            <h5>Current Stock Options</h5>
+                            <button type="button" class="btn btn-primary mb-3" id="generateStockReport">Generate Stock Report</button>
+                            <div id="stockReportResults">
+                                <p>No stock data generated yet.</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <a href="index.php?view=stock_card" class="list-group-item list-group-item-action mt-2">Stock Card Report</a>
+                    
+                    <a href="#categoryReport" class="list-group-item list-group-item-action mt-2" data-bs-toggle="collapse" role="button">Laporan Per Kategori
+                    </a>
+                    <div class="collapse mt-2" id="categoryReport">
+                        <div class="card card-body bg-light">
+                            <h5>Filter Laporan Kategori</h5>
+                            <form id="categoryReportForm" class="row g-3 align-items-end">
+                                <div class="col-md-3">
+                                    <label class="form-label">Dari Tanggal</label>
+                                    <input type="date" class="form-control" id="catStartDate" required>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">Sampai Tanggal</label>
+                                    <input type="date" class="form-control" id="catEndDate" required>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">Jenis Laporan</label>
+                                    <select class="form-select" id="catReportType">
+                                        <option value="summary">Rekap (Totalan)</option>
+                                        <option value="detail">Detail (Rincian Item)</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <button type="submit" class="btn btn-primary w-100">
+                                        <i class="fas fa-search"></i> Tampilkan
+                                    </button>
+                                </div>
+                            </form>
+                            
+                            <div id="categoryReportResult" class="mt-4"></div>
+                        </div>
+                    </div>
+                    
+                    <a href="#detailedSalesReport" class="list-group-item list-group-item-action mt-2" data-bs-toggle="collapse" role="button">Detailed Sales Report</a>
+                    <div class="collapse mt-2" id="detailedSalesReport">
+                        <div class="card card-body">
+                            <h5>Detailed Sales Report Options</h5>
+                            <form id="detailedSalesReportForm" class="mb-3">
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label for="detailedSalesStartDate" class="form-label">Start Date</label>
+                                        <input type="date" class="form-control" id="detailedSalesStartDate" name="start_date">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="detailedSalesEndDate" class="form-label">End Date</label>
+                                        <input type="date" class="form-control" id="detailedSalesEndDate" name="end_date">
+                                    </div>
+                                    <div class="col-md-4 d-flex align-items-end">
+                                        <button type="submit" class="btn btn-primary w-100">Generate Detailed Report</button>
+                                    </div>
+                                </div>
+                            </form>
+                            <div id="detailedSalesReportResults">
+                                <p>No detailed sales data generated yet.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <a href="#reprintInvoice" class="list-group-item list-group-item-action mt-2" data-bs-toggle="collapse" role="button">Reprint Invoice</a>
+                    <div class="collapse mt-2" id="reprintInvoice">
+                        <div class="card card-body">
+                            <h5>Reprint Invoice</h5>
+                            <div class="input-group mb-3">
+                                <input type="text" class="form-control" placeholder="Enter Invoice Number" id="invoiceNumberInput">
+                                <button class="btn btn-outline-secondary" type="button" id="reprintInvoiceBtn">Reprint</button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                </div>
+            </div>
+        </div>
+        <div class="mt-3">
+            <a href="index.php?view=dashboard" class="btn btn-secondary"> Close </a>
+        </div>
+    </div>
+
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.datatables.net/v/bs5/dt-2.0.8/datatables.min.js"></script>
+    <script src="https://cdn.datatables.net/buttons/3.0.2/js/dataTables.buttons.min.js"></script>
+    <script src="https://cdn.datatables.net/buttons/3.0.2/js/buttons.bootstrap5.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdn.datatables.net/buttons/3.0.2/js/buttons.html5.min.js"></script>
+
+
+    <script>
+        // Konfigurasi umum DataTables Buttons untuk XLSX
+        const commonDatatableConfig = {
+            pageLength: 10,
+            // Konfigurasi DOM: Menempatkan tombol (B) di kanan atas
+            dom: "<'row'<'col-sm-6'l><'col-sm-6 d-flex justify-content-end'Bf>>" +
+                 "<'row'<'col-sm-12'tr>>" +
+                 "<'row'<'col-sm-5'i><'col-sm-7'p>>",
+            buttons: [
+                {
+                    extend: 'excelHtml5',
+                    text: '<i class="fas fa-file-excel"></i> Export to XLSX',
+                    titleAttr: 'Export data to Excel',
+                    className: 'btn btn-success btn-sm',
+                    title: 'Report Data',
+                    filename: function() {
+                        const reportName = $(this).closest('.card-body').find('h5').text().replace('Options', '').trim();
+                        const startDate = $('#salesStartDate').val() || $('#shiftStartDate').val() || $('#detailedSalesStartDate').val() || $('#catStartDate').val() || 'TglAwal';
+                        const endDate = $('#salesEndDate').val() || $('#shiftEndDate').val() || $('#detailedSalesEndDate').val() || $('#catEndDate').val() || 'TglAkhir';
+                        return `${reportName.replace(/ /g, '_')}_${startDate}_to_${endDate}`;
+                    },
+                    exportOptions: {
+                        columns: ':visible' 
+                    }
+                }
+            ],
+            renderer: 'bootstrap' 
+        };
+        
+        $(document).ready(function() {
+            
+            // --- 1. Sales Report (Updated with DataTables & Buttons) ---
+            $('#salesReportForm').on('submit', function(e) {
+                e.preventDefault();
+                const startDate = $('#salesStartDate').val();
+                const endDate = $('#salesEndDate').val();
+                
+                // Hancurkan DataTables lama jika ada
+                if ($.fn.DataTable.isDataTable('#salesDataTable')) {
+                    $('#salesDataTable').DataTable().destroy();
+                }
+                $('#salesReportResults').html('<p>Loading...</p>');
+
+                $.ajax({
+                    url: 'api/report_sales.php',
+                    method: 'GET',
+                    data: { start_date: startDate, end_date: endDate },
+                    success: function(response) {
+                        if (response.status === 'success') {
+                            let tableHtml = '<table id="salesDataTable" class="table table-bordered table-striped mt-3"><thead><tr><th>Invoice No</th><th>Date</th><th>Grand Total</th><th>Method</th><th>Items</th><th>User</th></tr></thead><tbody>';
+                            if (response.data.length > 0) {
+                                response.data.forEach(order => {
+                                    tableHtml += `<tr>
+                                        <td>${order.no_invoice}</td>
+                                        <td>${order.tanggal}</td>
+                                        <td>${parseFloat(order.grand_total).toFixed(2)}</td>
+                                        <td>${order.metode_bayar}</td>
+                                        <td>${order.item_count}</td>
+                                        <td>${order.username}</td>
+                                    </tr>`;
+                                });
+                            } else {
+                                tableHtml += '<tr><td colspan="6">No sales data found for the selected period.</td></tr>';
+                            }
+                            tableHtml += '</tbody></table>';
+                            $('#salesReportResults').html(tableHtml);
+                            
+                            // Inisialisasi DataTables dengan Buttons
+                            if (response.data.length > 0) {
+                                $('#salesDataTable').DataTable(commonDatatableConfig);
+                            }
+
+                        } else {
+                            $('#salesReportResults').html('<div class="alert alert-danger">' + response.message + '</div>');
+                        }
+                    }
+                });
+            });
+
+            // --- 2. Shift Report (Updated with DataTables & Buttons) ---
+            $('#shiftReportForm').on('submit', function(e) {
+                e.preventDefault();
+                const startDate = $('#shiftStartDate').val();
+                const endDate = $('#shiftEndDate').val();
+                
+                if ($.fn.DataTable.isDataTable('#shiftDataTable')) {
+                    $('#shiftDataTable').DataTable().destroy();
+                }
+                $('#shiftReportResults').html('<p>Loading...</p>');
+
+                $.ajax({
+                    url: 'api/report_shifts.php',
+                    method: 'GET',
+                    data: { start_date: startDate, end_date: endDate },
+                    success: function(response) {
+                        if (response.status === 'success') {
+                            let tableHtml = '<table id="shiftDataTable" class="table table-bordered table-striped mt-3"><thead><tr><th>User</th><th>Opened</th><th>Closed</th><th>Initial Cash</th><th>System Sales</th><th>Physical Cash</th><th>Difference</th><th>Status</th></tr></thead><tbody>';
+                            if (response.data.length > 0) {
+                                response.data.forEach(shift => {
+                                    tableHtml += `<tr>
+                                        <td>${shift.username}</td>
+                                        <td>${shift.waktu_buka}</td>
+                                        <td>${shift.waktu_tutup || 'N/A'}</td>
+                                        <td>${parseFloat(shift.modal_awal).toFixed(2)}</td>
+                                        <td>${parseFloat(shift.total_penjualan_system).toFixed(2)}</td>
+                                        <td>${parseFloat(shift.uang_fisik_akhir).toFixed(2)}</td>
+                                        <td>${parseFloat(shift.selisih).toFixed(2)}</td>
+                                        <td>${shift.status}</td>
+                                    </tr>`;
+                                });
+                            } else {
+                                tableHtml += '<tr><td colspan="8">No shift data found for the selected period.</td></tr>';
+                            }
+                            tableHtml += '</tbody></table>';
+                            $('#shiftReportResults').html(tableHtml);
+                            
+                            // Inisialisasi DataTables dengan Buttons
+                            if (response.data.length > 0) {
+                                $('#shiftDataTable').DataTable(commonDatatableConfig);
+                            }
+
+                        } else {
+                            $('#shiftReportResults').html('<div class="alert alert-danger">' + response.message + '</div>');
+                        }
+                    }
+                });
+            });
+
+            // --- 3. Stock Report (Updated with DataTables & Buttons) ---
+            $('#generateStockReport').on('click', function() {
+                
+                if ($.fn.DataTable.isDataTable('#stockDataTable')) {
+                    $('#stockDataTable').DataTable().destroy();
+                }
+                $('#stockReportResults').html('<p>Loading...</p>');
+
+                $.ajax({
+                    url: 'api/report_stock.php',
+                    method: 'GET',
+                    success: function(response) {
+                        if (response.status === 'success') {
+                            let tableHtml = '<table id="stockDataTable" class="table table-bordered table-striped mt-3"><thead><tr><th>Barcode</th><th>PLU</th><th>Product Name</th><th>Current Stock</th><th>Selling Price</th></tr></thead><tbody>';
+                            if (response.data.length > 0) {
+                                response.data.forEach(product => {
+                                    tableHtml += `<tr>
+                                        <td>${product.barcode || 'N/A'}</td>
+                                        <td>${product.plu || 'N/A'}</td>
+                                        <td>${product.nama_barang}</td>
+                                        <td>${parseFloat(product.stok_base).toFixed(2)}</td>
+                                        <td>${parseFloat(product.harga_jual).toFixed(2)}</td>
+                                    </tr>`;
+                                });
+                            } else {
+                                tableHtml += '<tr><td colspan="5">No product stock data found.</td></tr>';
+                            }
+                            tableHtml += '</tbody></table>';
+                            $('#stockReportResults').html(tableHtml);
+
+                             // Inisialisasi DataTables dengan Buttons
+                            if (response.data.length > 0) {
+                                $('#stockDataTable').DataTable(commonDatatableConfig);
+                            }
+                        } else {
+                            $('#stockReportResults').html('<div class="alert alert-danger">' + response.message + '</div>');
+                        }
+                    }
+                });
+            });
+
+            // --- 4. Detailed Sales Report (Updated with DataTables & Buttons) ---
+            $('#detailedSalesReportForm').on('submit', function(e) {
+                e.preventDefault();
+                const startDate = $('#detailedSalesStartDate').val();
+                const endDate = $('#detailedSalesEndDate').val();
+                
+                if ($.fn.DataTable.isDataTable('#detailedSalesDataTable')) {
+                    $('#detailedSalesDataTable').DataTable().destroy();
+                }
+                $('#detailedSalesReportResults').html('<p>Loading...</p>');
+
+
+                $.ajax({
+                    url: 'api/report_order_items.php',
+                    method: 'GET',
+                    data: { start_date: startDate, end_date: endDate },
+                    success: function(response) {
+                        if (response.status === 'success') {
+                            let tableHtml = '<table id="detailedSalesDataTable" class="table table-bordered table-striped mt-3"><thead><tr><th>Invoice No</th><th>Date</th><th>Product</th><th>Qty</th><th>Price</th><th>Discount</th><th>Subtotal</th></tr></thead><tbody>';
+                            if (response.data.length > 0) {
+                                response.data.forEach(item => {
+                                    tableHtml += `<tr>
+                                        <td>${item.no_invoice}</td>
+                                        <td>${item.tanggal}</td>
+                                        <td>${item.nama_barang_snapshot}</td>
+                                        <td>${parseFloat(item.qty).toFixed(2)}</td>
+                                        <td>${parseFloat(item.harga_jual_deal).toFixed(2)}</td>
+                                        <td>${parseFloat(item.diskon_item).toFixed(2)}</td>
+                                        <td>${parseFloat(item.subtotal).toFixed(2)}</td>
+                                    </tr>`;
+                                });
+                            } else {
+                                tableHtml += '<tr><td colspan="7">No detailed sales data found for the selected period.</td></tr>';
+                            }
+                            tableHtml += '</tbody></table>';
+                            $('#detailedSalesReportResults').html(tableHtml);
+                            
+                            // Inisialisasi DataTables dengan Buttons
+                            if (response.data.length > 0) {
+                                $('#detailedSalesDataTable').DataTable(commonDatatableConfig);
+                            }
+                        } else {
+                            $('#detailedSalesReportResults').html('<div class="alert alert-danger">' + response.message + '</div>');
+                        }
+                    }
+                });
+            });
+
+            // --- 5. Reprint Invoice (Script Asli) ---
+            $('#reprintInvoiceBtn').on('click', function() {
+                const invoiceNumber = $('#invoiceNumberInput').val();
+                if (invoiceNumber) {
+                    window.open('views/invoice_print.html?invoice_no=' + encodeURIComponent(invoiceNumber), '_blank');
+                } else {
+                    alert('Please enter an Invoice Number.');
+                }
+            });
+
+
+            // --- Laporan Kategori (Updated for DataTables & Buttons on BOTH views) ---
+            $('#categoryReportForm').on('submit', function(e) {
+                e.preventDefault();
+                
+                const startDate = $('#catStartDate').val();
+                const endDate = $('#catEndDate').val();
+                const type = $('#catReportType').val();
+                
+                // Hancurkan DataTables lama jika ada
+                 if ($.fn.DataTable.isDataTable('#categoryDetailDataTable')) {
+                    $('#categoryDetailDataTable').DataTable().destroy();
+                }
+                 if ($.fn.DataTable.isDataTable('#categorySummaryDataTable')) {
+                    $('#categorySummaryDataTable').DataTable().destroy();
+                }
+                $('#categoryReportResult').html('<div class="text-center p-3"><div class="spinner-border text-primary"></div><p>Memuat data...</p></div>');
+
+
+                $.ajax({
+                    url: 'api/report_category.php',
+                    type: 'GET',
+                    data: { action: type, start_date: startDate, end_date: endDate },
+                    dataType: 'json',
+                    success: function(response) {
+                        if (response.status === 'success') {
+                            let html = '';
+                            const data = response.data;
+
+                            if (data.length === 0) {
+                                $('#categoryReportResult').html('<div class="alert alert-warning">Tidak ada data penjualan pada periode ini.</div>');
+                                return;
+                            }
+
+                            // TOMBOL CETAK
+                            html += `
+                            <div class="mb-3 no-print d-flex gap-2 justify-content-end">
+                                <button class="btn btn-success btn-sm" onclick="printCategoryReport('standard')">
+                                    <i class="fas fa-print"></i> CETAK
+                                </button>
+                                <button class="btn btn-dark btn-sm" onclick="printCategoryReport('pos80')">
+                                    <i class="fas fa-receipt"></i> CETAK-POS80
+                                </button>
+                            </div>`;
+
+                            if (type === 'summary') {
+                                // === TAMPILAN REKAP (Menggunakan DataTables & Buttons) ===
+                                html += `
+                                <div class="table-responsive">
+                                    <table id="categorySummaryDataTable" class="table table-bordered table-striped">
+                                        <thead class="table-dark">
+                                            <tr>
+                                                <th>Kategori</th>
+                                                <th class="text-center">Qty</th>
+                                                <th class="text-end">Total Omzet</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>`;
+                                
+                                let grandTotal = 0;
+                                data.forEach(row => {
+                                    grandTotal += parseFloat(row.total_omzet);
+                                    html += `
+                                    <tr>
+                                        <td class="fw-bold">${row.kategori}</td>
+                                        <td class="text-center">${parseFloat(row.total_qty).toLocaleString('id-ID')}</td>
+                                        <td class="text-end">Rp ${parseFloat(row.total_omzet).toLocaleString('id-ID')}</td>
+                                    </tr>`;
+                                });
+
+                                html += `
+                                        </tbody>
+                                        <tfoot class="table-secondary">
+                                            <tr>
+                                                <th colspan="2" class="text-end">GRAND TOTAL</th>
+                                                <th class="text-end">Rp ${grandTotal.toLocaleString('id-ID')}</th>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                </div>`;
+                                
+                                $('#categoryReportResult').html(html);
+                                
+                                // Inisialisasi DataTables dengan Buttons untuk Summary
+                                $('#categorySummaryDataTable').DataTable({
+                                    pageLength: 25,
+                                    dom: commonDatatableConfig.dom,
+                                    buttons: commonDatatableConfig.buttons
+                                });
+
+                            } else {
+                                // === TAMPILAN DETAIL (Menggunakan DataTables & Buttons) ===
+                                
+                                // Kita akan menggunakan format tabel tunggal untuk DataTables detail
+                                html += `
+                                <div class="table-responsive">
+                                    <table id="categoryDetailDataTable" class="table table-sm table-hover">
+                                        <thead class="table-dark">
+                                            <tr>
+                                                <th>Invoice</th>
+                                                <th>Kategori</th>
+                                                <th>Item</th>
+                                                <th class="text-center">Qty</th>
+                                                <th class="text-end">Subtotal</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>`;
+
+                                let grandTotalDetail = 0; 
+                                
+                                data.forEach((row) => {
+                                    grandTotalDetail += parseFloat(row.subtotal); 
+
+                                    // Baris data item
+                                    html += `
+                                    <tr>
+                                        <td><small>${row.tanggal.substring(0,10)}<br>${row.no_invoice}</small></td>
+                                        <td>${row.kategori}</td>
+                                        <td>${row.nama_barang}</td>
+                                        <td class="text-center">${parseFloat(row.qty)}</td>
+                                        <td class="text-end">Rp ${parseFloat(row.subtotal).toLocaleString('id-ID')}</td>
+                                    </tr>`;
+                                });
+
+                                html += `
+                                        </tbody>
+                                        <tfoot class="table-dark">
+                                            <tr>
+                                                <th colspan="4" class="text-end">GRAND TOTAL PERIODE INI</th>
+                                                <th class="text-end">Rp ${grandTotalDetail.toLocaleString('id-ID')}</th>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                </div>`;
+                                
+                                $('#categoryReportResult').html(html);
+
+                                // Inisialisasi DataTables dengan Buttons untuk Detail
+                                $('#categoryDetailDataTable').DataTable({
+                                    pageLength: 25,
+                                    dom: commonDatatableConfig.dom,
+                                    buttons: commonDatatableConfig.buttons,
+                                    order: [[1, 'asc']] // Urutkan berdasarkan Kategori
+                                });
+                            }
+                        } else {
+                            $('#categoryReportResult').html(`<div class="alert alert-danger">Error: ${response.message}</div>`);
+                        }
+                    },
+                    error: function(xhr) {
+                        $('#categoryReportResult').html(`<div class="alert alert-danger">Gagal koneksi. Cek API.</div>`);
+                    }
+                });
+            });            
+
+
+        }); // END $(document).ready
+    </script>
+
+    <script>
+    // FUNGSI GLOBAL UNTUK CETAK
+    function printCategoryReport(type) {
+        // 1. Ambil Konten Laporan
+        const content = document.getElementById('categoryReportResult').cloneNode(true);
+        
+        // Hapus tombol cetak dari hasil cloning (biar tombol gak ikut ke-print)
+        const buttons = content.querySelectorAll('.no-print');
+        buttons.forEach(btn => btn.remove());
+    
+        // Hapus elemen DataTables non-tabel (pagination, search box, dsb.)
+        const dtWrapper = content.querySelector('.dataTables_wrapper');
+        if (dtWrapper) {
+            // Ganti DataTables wrapper dengan tabel murni
+            const table = dtWrapper.querySelector('table');
+            if (table) {
+                // Ambil thead, tbody, dan tfoot murni
+                const printTable = document.createElement('table');
+                printTable.className = table.className;
+                printTable.innerHTML = `<thead>${table.tHead.innerHTML}</thead><tbody>${table.tBodies[0].innerHTML}</tbody><tfoot>${table.tFoot ? table.tFoot.innerHTML : ''}</tfoot>`;
+
+                dtWrapper.parentNode.innerHTML = printTable.outerHTML;
+            }
+        }
+    
+        const tableHtml = content.innerHTML;
+        const startDate = document.getElementById('catStartDate').value;
+        const endDate = document.getElementById('catEndDate').value;
+        const reportType = document.getElementById('catReportType').value === 'summary' ? 'Rekap Kategori' : 'Detail Kategori';
+        
+        // 2. Siapkan Jendela Baru
+        const win = window.open('', '_blank');
+        
+        // 3. Tentukan Gaya CSS (A4 vs POS80)
+        let css = '';
+        if (type === 'pos80') {
+            // --- GAYA STRUK (80mm) ---
+            css = `
+                @page { size: 80mm auto; margin: 0; }
+                body { width: 72mm; margin: 2mm auto; font-family: 'Courier New', monospace; font-size: 11px; }
+                h5, h6 { margin: 5px 0; text-align: center; }
+                hr { border: 1px dashed #000; }
+                table { width: 100%; border-collapse: collapse; }
+                th { border-bottom: 1px solid #000; text-align: left; font-size: 10px; }
+                td { border-bottom: 1px dashed #ccc; padding: 4px 0; vertical-align: top; }
+                .text-end { text-align: right; }
+                .text-center { text-align: center; }
+                .fw-bold { font-weight: bold; }
+                /* Sembunyikan kolom yg kurang penting di struk detail jika terlalu sempit */
+                .hide-pos { display: none; } 
+                /* Sesuaikan style footer/tfoot */
+                tfoot th { border-top: 2px solid #000; }
+            `;
+        } else {
+            // --- GAYA STANDARD (A4) ---
+            css = `
+                body { font-family: sans-serif; padding: 20px; }
+                h5, h6 { text-align: center; margin-bottom: 5px; }
+                table { width: 100%; border-collapse: collapse; border: 1px solid #000; margin-top: 10px; }
+                th, td { border: 1px solid #ccc; padding: 6px; font-size: 12px; }
+                thead { background-color: #eee; font-weight: bold; }
+                .text-end { text-align: right; }
+                .text-center { text-align: center; }
+                .fw-bold { font-weight: bold; }
+            `;
+        }
+    
+        // 4. Tulis Dokumen ke Jendela Baru
+        win.document.write(`
+            <html>
+            <head>
+                <title>Cetak ${reportType}</title>
+                <style>${css}</style>
+            </head>
+            <body>
+                <h5>Laporan ${reportType}</h5>
+                <h6>Periode: ${startDate} s/d ${endDate}</h6>
+                <hr>
+                ${tableHtml}
+                <script>
+                    setTimeout(function() { 
+                        window.print(); 
+                        window.close(); 
+                    }, 500);
+                <\/script>
+            </body>
+            </html>
+        `);
+        win.document.close();
+    }
+    </script>    
+
+</body>
+</html>

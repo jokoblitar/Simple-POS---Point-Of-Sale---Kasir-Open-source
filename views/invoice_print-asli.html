@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Invoice - Simple POS</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { font-size: 10pt; }
+        .invoice-box {
+            max-width: 800px;
+            margin: auto;
+            padding: 30px;
+            border: 1px solid #eee;
+            box-shadow: 0 0 10px rgba(0, 0, 0, .15);
+            font-size: 14px;
+            line-height: 24px;
+            font-family: 'Helvetica Neue', 'Helvetica', Helvetica, Arial, sans-serif;
+            color: #555;
+        }
+        .invoice-box table {
+            width: 100%;
+            line-height: inherit;
+            text-align: left;
+        }
+        .invoice-box table td {
+            padding: 5px;
+            vertical-align: top;
+        }
+        .invoice-box table tr td:nth-child(2) {
+            text-align: right;
+        }
+        /* Penyesuaian agar item rata kiri dan angka rata kanan */
+        .invoice-box table tr.heading td:nth-child(1),
+        .invoice-box table tr.item td:nth-child(1) {
+            text-align: left;
+        }
+        .invoice-box table tr.heading td:nth-child(2),
+        .invoice-box table tr.item td:nth-child(2),
+        .invoice-box table tr.heading td:nth-child(3),
+        .invoice-box table tr.item td:nth-child(3),
+        .invoice-box table tr.heading td:nth-child(4),
+        .invoice-box table tr.item td:nth-child(4),
+        .invoice-box table tr.heading td:nth-child(5),
+        .invoice-box table tr.item td:nth-child(5) {
+            text-align: right;
+        }
+        .invoice-box table tr.top table td {
+            padding-bottom: 20px;
+        }
+        .invoice-box table tr.top table td.title {
+            font-size: 45px;
+            line-height: 45px;
+            color: #333;
+        }
+        .invoice-box table tr.information table td {
+            padding-bottom: 40px;
+        }
+        .invoice-box table tr.heading td {
+            background: #eee;
+            border-bottom: 1px solid #ddd;
+            font-weight: bold;
+        }
+        .invoice-box table tr.details td {
+            padding-bottom: 20px;
+        }
+        .invoice-box table tr.item td {
+            border-bottom: 1px solid #eee;
+        }
+        .invoice-box table tr.item.last td {
+            border-bottom: none;
+        }
+        .invoice-box table tr.total td:nth-child(2) {
+            border-top: 2px solid #eee;
+            font-weight: bold;
+        }
+        @media print {
+            .no-print { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div class="invoice-box">
+        <div class="no-print mb-3 text-end">
+            <button class="btn btn-primary" onclick="window.print()">Print Invoice (F10)</button>
+            <button class="btn btn-secondary" onclick="window.close()">Close (Esc)</button>
+        </div>
+        <table>
+            <tr class="top">
+                <td colspan="5">
+                    <table>
+                        <tr>
+                            <td class="title">
+                                Simple POS
+                            </td>
+                            <td>
+                                Invoice #: <span id="invoiceNo"></span><br>
+                                Created: <span id="invoiceDate"></span><br>
+                                Cashier: <span id="cashierName"></span><br>
+                                Shift Start: <span id="shiftStart"></span><br>
+                            </td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+            
+            <tr class="heading">
+                <td>Item</td>
+                <td>Price</td>
+                <td>Qty</td>
+                <td>Disc</td>
+                <td>Subtotal</td>
+            </tr>
+
+            <tbody id="invoiceItems">
+                </tbody>
+
+            <tr class="total">
+                <td colspan="4"></td>
+                <td>
+                    Subtotal: <span id="invoiceSubtotal"></span>
+                </td>
+            </tr>
+            <tr class="total">
+                <td colspan="4"></td>
+                <td>
+                    Discount: <span id="invoiceDiscount"></span>
+                </td>
+            </tr>
+            <tr class="total">
+                <td colspan="4"></td>
+                <td>
+                    Tax (PPN): <span id="invoiceTax"></span>
+                </td>
+            </tr>
+            <tr class="total">
+                <td colspan="4"></td>
+                <td>
+                    Grand Total: <span id="invoiceGrandTotal"></span>
+                </td>
+            </tr>
+             <tr class="total">
+                <td colspan="4"></td>
+                <td>
+                    Amount Paid: <span id="invoiceAmountPaid"></span>
+                </td>
+            </tr>
+             <tr class="total">
+                <td colspan="4"></td>
+                <td>
+                    Change: <span id="invoiceChange"></span>
+                </td>
+            </tr>
+             <tr class="total">
+                <td colspan="4"></td>
+                <td>
+                    Payment Method: <span id="invoicePaymentMethod"></span>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+    
+    <script>
+        $(document).ready(function() {
+            
+            // --- BARU: Keyboard Shortcuts ---
+            $(document).on('keydown', function(e) {
+                // F10: Print Invoice
+                if (e.key === 'F10') {
+                    e.preventDefault(); 
+                    window.print();
+                } 
+                // ESC: Close Window
+                else if (e.key === 'Escape') {
+                    e.preventDefault(); 
+                    window.close();
+                }
+            });
+            // --- AKHIR Keyboard Shortcuts ---
+
+            const urlParams = new URLSearchParams(window.location.search);
+            const invoiceNo = urlParams.get('invoice_no');
+
+            if (invoiceNo) {
+                $.ajax({
+                    url: '../api/get_invoice_details.php', // API endpoint to fetch invoice details
+                    method: 'GET',
+                    data: { invoice_no: invoiceNo },
+                    dataType: 'json',
+                    success: function(response) {
+                        if (response.status === 'success' && response.data) {
+                            const invoice = response.data;
+                            $('#invoiceNo').text(invoice.no_invoice);
+                            $('#invoiceDate').text(invoice.tanggal);
+                            $('#cashierName').text(invoice.username);
+                            $('#shiftStart').text(invoice.waktu_buka);
+
+                            let itemsHtml = '';
+                            invoice.items.forEach(item => {
+                                itemsHtml += `
+                                <tr class="item">
+                                    <td>${item.nama_barang_snapshot}</td>
+                                    <td>${parseFloat(item.harga_jual_deal).toFixed(2)}</td>
+                                    <td>${parseFloat(item.qty).toFixed(2)}</td>
+                                    <td>${parseFloat(item.diskon_item).toFixed(2)}</td>
+                                    <td>${parseFloat(item.subtotal).toFixed(2)}</td>
+                                </tr>
+                                `;
+                            });
+                            $('#invoiceItems').html(itemsHtml);
+
+                            $('#invoiceSubtotal').text(parseFloat(invoice.subtotal_barang).toFixed(2));
+                            $('#invoiceDiscount').text(parseFloat(invoice.diskon_total).toFixed(2));
+                            $('#invoiceTax').text(parseFloat(invoice.pajak_ppn).toFixed(2));
+                            $('#invoiceGrandTotal').text(parseFloat(invoice.grand_total).toFixed(2));
+                            $('#invoiceAmountPaid').text(parseFloat(invoice.bayar).toFixed(2));
+                            $('#invoiceChange').text(parseFloat(invoice.kembali).toFixed(2));
+                            $('#invoicePaymentMethod').text(invoice.metode_bayar);
+
+                            // Trigger print dialog automatically (optional, non-blocking)
+                            // window.print(); 
+                        } else {
+                            alert('Error: ' + response.message);
+                            window.close();
+                        }
+                    },
+                    error: function(xhr, status, error) {
+                        alert('Failed to load invoice details: ' + (xhr.responseJSON ? xhr.responseJSON.message : xhr.responseText));
+                        window.close();
+                    }
+                });
+            } else {
+                alert('No invoice number provided.');
+                window.close();
+            }
+        });
+    </script>
+</body>
+</html>

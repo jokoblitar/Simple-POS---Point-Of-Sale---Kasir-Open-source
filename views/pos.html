@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Point of Sale - Simple POS</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.datatables.net/v/bs5/dt-2.0.8/datatables.min.css" rel="stylesheet">
+    
+    <style>
+        .product-search-results {
+            position: absolute;
+            z-index: 1000;
+            width: calc(100% - 1.5rem); 
+            max-height: 200px;
+            overflow-y: auto;
+            border: 1px solid #dee2e6;
+            border-top: none;
+            background-color: #fff;
+            box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+        }
+        .product-search-results .list-group-item { cursor: pointer; }
+        .product-search-results .list-group-item:hover { background-color: #f8f9fa; }
+        .product-search-results .list-group-item.active { background-color: #0d6efd; color: #fff; }
+        #currentTransactionTable tbody tr:hover { background-color: #f8f9fa; }
+        #productListTable tbody tr.product-row:hover { background-color: #e2e6ea; cursor: pointer; }
+        
+        /* Footer Styles */
+        .footer-action-box {
+            cursor: pointer;
+            user-select: none; 
+            transition: background-color 0.2s;
+        }
+        .footer-action-box:hover {
+            background-color: #e2e6ea !important;
+        }
+        /* Style untuk baris Retur */
+        .table-warning { 
+            --bs-table-bg: #ffe69c; 
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid mt-3">
+        <div class="row">
+            <div class="col-md-8">
+                <div class="card mb-3">
+                    <div class="card-header">
+                        <h4>Product Search (F1)</h4>
+                    </div>
+                    <div class="card-body">
+                        <div class="position-relative">
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="productSearch" placeholder="Scan Barcode or Search Product (F1) - e.g. 5*mie">
+                                <button class="btn btn-outline-secondary" type="button" id="viewProductsBtn">Lihat Produk</button>
+                            </div>
+                            <div id="productSearchResults" class="list-group product-search-results" style="display:none;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h4>Current Transaction</h4>
+                        <button class="btn btn-danger btn-sm" id="clearTransactionBtn">Clear All (Esc)</button>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table id="currentTransactionTable" class="table table-striped table-bordered">
+                                <thead>
+                                    <tr>
+                                        <th>Product</th>
+                                        <th>Qty</th>
+                                        <th>Price</th>
+                                        <th>Disc. Item</th>
+                                        <th>Subtotal</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                                <tfoot>
+                                    <tr>
+                                        <th colspan="4" class="text-end">Total Items</th>
+                                        <th id="totalItemsQty">0</th>
+                                        <th></th>
+                                    </tr>
+                                    <tr>
+                                        <th colspan="4" class="text-end">Subtotal</th>
+                                        <th id="subtotalAmount">0.00</th>
+                                        <th></th>
+                                    </tr>
+                                    <tr>
+                                        <th colspan="4" class="text-end">Discount</th>
+                                        <th id="totalDiscountAmount">0.00</th>
+                                        <th></th>
+                                    </tr>
+                                    <tr>
+                                        <th colspan="4" class="text-end">Tax (PPN)</th>
+                                        <th id="taxAmount">0.00</th>
+                                        <th></th>
+                                    </tr>
+                                    <tr class="table-primary">
+                                        <th colspan="4" class="text-end">Grand Total</th>
+                                        <th id="grandTotalAmount">0.00</th>
+                                        <th></th>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h4>Payment</h4>
+                        <a href="index.php?view=dashboard" class="btn btn-secondary btn-sm">Close</a>
+                    </div>
+                    
+                    <div class="card-body">
+                        <div class="mb-3 text-center bg-light p-3 rounded">
+                            <label class="form-label mb-0">Grand Total</label>
+                            <h1 class="display-5 text-primary fw-bold" id="grandTotalText">0.00</h1>
+                            <input type="hidden" id="grandTotalDisplay" value="0.00">
+                        </div>
+                        
+                        <form id="paymentForm">
+                            <div class="mb-3">
+                                <label for="paymentMethod" class="form-label">Payment Method (F8)</label>
+                                <select class="form-select" id="paymentMethod" name="metode_bayar">
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label for="amountPaid" class="form-label">Amount Paid (F9)</label>
+                                <input type="number" step="0.01" class="form-control" id="amountPaid" name="bayar" value="0.00">
+                            </div>
+                            <div class="mb-3">
+                                <label for="changeDue" class="form-label">Change</label>
+                                <input type="text" class="form-control" id="changeDue" readonly value="0.00">
+                            </div>
+                            <div class="d-grid">
+                                <button type="button" class="btn btn-success btn-lg" id="processPayment" disabled>Process Payment (F10)</button>
+                            </div>
+                            <div class="d-grid mt-2">
+                                <button type="button" class="btn btn-info" id="reprintLastInvoiceBtn" disabled>Reprint Last Invoice</button>
+                            </div>
+                        </form>
+                        
+                        <div class="row g-2 mt-2">
+                            <div class="col-6">
+                                <div class="p-2 bg-light rounded text-center border footer-action-box" id="btnQuickCashFlow" title="Catat pengeluaran/pemasukan operasional">
+                                    <small class="text-muted d-block" style="font-size: 0.75rem;">Expenses/In (F3)</small>
+                                    <span class="fw-bold text-dark">Cash Flow</span>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="p-2 bg-light rounded text-center border footer-action-box" id="cashRegisterFooter" title="Lihat detail uang di laci">
+                                    <small class="text-muted d-block" style="font-size: 0.75rem;">Cash Drawer (F2)</small>
+                                    <span class="fw-bold text-success" id="currentCashDisplay">...</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="d-grid mt-2">
+                            <a href="index.php?view=dashboard" class="btn btn-secondary">Back to Dashboard</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="productListModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Daftar Produk</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <table class="table table-bordered table-striped" id="productListTable">
+                        <thead>
+                            <tr>
+                                <th>Barcode/PLU</th>
+                                <th>Nama Barang</th>
+                                <th>Harga Jual</th>
+                                <th>Stok</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="cashDetailModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">Rincian Uang Tunai (Cash Detail)</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <table class="table table-borderless">
+                        <tbody>
+                            <tr>
+                                <td>Modal Awal</td>
+                                <td class="text-end" id="detModalAwal">Rp 0</td>
+                            </tr>
+                            <tr>
+                                <td>Penjualan Tunai (+)</td>
+                                <td class="text-end text-success fw-bold" id="detJualTunai">Rp 0</td>
+                            </tr>
+                            <tr>
+                                <td>Pemasukan Lain (+)</td>
+                                <td class="text-end text-success" id="detMasukLain">Rp 0</td>
+                            </tr>
+                            <tr>
+                                <td>Pengeluaran Ops (-)</td>
+                                <td class="text-end text-danger" id="detKeluarOps">Rp 0</td>
+                            </tr>
+                            <tr>
+                                <td>Setor ke Owner (-)</td>
+                                <td class="text-end text-danger" id="detSetorBos">Rp 0</td>
+                            </tr>
+                            <tr class="border-top">
+                                <td colspan="2" class="text-muted pt-3"><em>Rekap Non-Tunai (Shift Ini)</em></td>
+                            </tr>
+                        </tbody>
+                        <tbody id="nonCashSalesBody">
+                            
+                        </tbody>
+                        <tbody class="border-top border-2">
+                             <tr>
+                                <th class="fs-5">Total Uang di Laci</th>
+                                <th class="text-end fs-4 text-primary" id="detTotalAkhir">Rp 0</th>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="modal-footer justify-content-between">
+                    <button type="button" class="btn btn-outline-warning btn-sm" onclick="$('#cashDetailModal').modal('hide'); new bootstrap.Modal(document.getElementById('initialCashModal')).show();">
+                        Edit Modal
+                    </button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup (Esc)</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="quickCashFlowModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-warning">
+                    <h5 class="modal-title text-dark">Input Cash Flow (F3)</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="quickCashFlowForm">
+                        <div class="mb-3">
+                            <label class="form-label">Jenis Transaksi</label>
+                            <select class="form-select" name="jenis" id="cfJenis" required>
+                                <option value="keluar_ops" selected>Pengeluaran Operasional (Uang Keluar)</option>
+                                <option value="masuk_lain">Pemasukan Lain (Uang Masuk)</option>
+                                <option value="setor_bos">Setor ke Owner (Uang Keluar)</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Nominal (Rp)</label>
+                            <input type="number" class="form-control form-control-lg" name="nominal" id="cfNominal" placeholder="0" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Keterangan</label>
+                            <input type="text" class="form-control" name="keterangan" id="cfKeterangan" placeholder="Contoh: Beli Bensin, Uang Kembalian Kurang" required>
+                        </div>
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-warning btn-lg">Simpan Transaksi</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="initialCashModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Edit Modal Awal</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="initialCashAmount" class="form-label">Masukkan Jumlah Tunai</label>
+                        <input type="number" step="0.01" class="form-control form-control-lg" id="initialCashAmount" value="0.00">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary" id="saveInitialCashBtn">Simpan</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.datatables.net/v/bs5/dt-2.0.8/datatables.min.js"></script>
+    
+<script>
+    let transactionItems = {}; 
+    let lastInvoiceNo = null; 
+    let productDataTable; 
+    let quickQuantity = 1; 
+
+    // --- LOGIC KASIR & FOOTER ---
+
+    function formatCurrencyShort(amount) {
+        const absAmount = Math.abs(amount);
+        const sign = amount < 0 ? '-Rp' : 'Rp';
+        if (absAmount >= 1000000) return `${sign} ${(absAmount / 1000000).toFixed(1)}M`; 
+        if (absAmount >= 1000) return `${sign} ${(absAmount / 1000).toFixed(1)}K`; 
+        return `${sign} ${absAmount.toFixed(0)}`;
+    }
+
+    function fetchCashData(callback) {
+        $.ajax({
+            url: 'api/get_realtime_cash.php',
+            method: 'GET',
+            dataType: 'json',
+            success: function(response) {
+                if(response.status === 'success') {
+                    callback(response.data);
+                }
+            },
+            error: function() { console.error("Error fetching cash."); }
+        });
+    }
+
+    function updateCashDisplay() {
+        $('#currentCashDisplay').css('opacity', '0.5');
+        fetchCashData(function(data) {
+            $('#currentCashDisplay').css('opacity', '1');
+            $('#currentCashDisplay').text(formatCurrencyShort(data.total_cash));
+        });
+    }
+
+    function showCashDetails() {
+        $('#detTotalAkhir').text('Loading...');
+        const detailModal = new bootstrap.Modal(document.getElementById('cashDetailModal'));
+        detailModal.show();
+
+        fetchCashData(function(d) {
+            const fmt = (val) => 'Rp ' + parseFloat(val).toLocaleString('id-ID');
+            $('#detModalAwal').text(fmt(d.modal_awal));
+            $('#detJualTunai').text(fmt(d.penjualan_tunai));
+            $('#detMasukLain').text(fmt(d.masuk_lain));
+            $('#detKeluarOps').text('(' + fmt(d.keluar_ops) + ')');
+            $('#detSetorBos').text('(' + fmt(d.setor_bos) + ')');
+            $('#detTotalAkhir').text(fmt(d.total_cash));
+            $('#currentCashDisplay').text(formatCurrencyShort(d.total_cash));
+
+            // Populate non-cash sales
+            const nonCashSalesBody = $('#nonCashSalesBody');
+            nonCashSalesBody.empty(); // Clear previous entries
+            if (d.penjualan_non_tunai && d.penjualan_non_tunai.length > 0) {
+                let totalNonCash = 0;
+                d.penjualan_non_tunai.forEach(item => {
+                    nonCashSalesBody.append(`
+                        <tr>
+                            <td>Penjualan ${item.metode_bayar}</td>
+                            <td class="text-end text-info">${fmt(item.total)}</td>
+                        </tr>
+                    `);
+                    totalNonCash += parseFloat(item.total);
+                });
+                // Optional: Add a total for non-cash sales
+                nonCashSalesBody.append(`
+                    <tr class="fw-bold">
+                        <td>Total Penjualan Non-Tunai</td>
+                        <td class="text-end text-info">${fmt(totalNonCash)}</td>
+                    </tr>
+                `);
+            } else {
+                nonCashSalesBody.append('<tr><td colspan="2" class="text-center text-muted"><em>Tidak ada transaksi non-tunai</em></td></tr>');
+            }
+        });
+    }
+    
+    // Fungsi untuk memuat nomor invoice terakhir saat halaman dimuat (Perlu API get_last_invoice.php)
+    function fetchLastInvoiceNo() {
+        // --- ASUMSI: API ini sudah Anda buat ---
+        $.ajax({
+            url: 'api/get_last_invoice.php', 
+            method: 'GET',
+            dataType: 'json',
+            success: function(response) {
+                if (response.status === 'success' && response.no_invoice) {
+                    lastInvoiceNo = response.no_invoice;
+                    $('#reprintLastInvoiceBtn').prop('disabled', false);
+                }
+            }
+        });
+    }
+
+    // --- LOGIC TRANSAKSI ---
+
+    function printInvoice(invoiceNo) {
+        if (invoiceNo) {
+            const safeInvoiceNo = encodeURIComponent(invoiceNo);
+            const printUrl = `views/invoice_print.html?invoice_no=${safeInvoiceNo}`;
+            window.open(printUrl, '_blank');
+        }
+    }
+    
+    function calculateTotals() {
+        let totalItemsQty = 0;
+        let subtotalAmount = 0; 
+        let totalDiscountAmount = 0; 
+        let taxAmount = 0; 
+        let grandTotalAmount = 0;
+
+        for (const productId in transactionItems) {
+            const item = transactionItems[productId];
+            
+            const absQty = Math.abs(item.qty);
+            const isRetur = item.qty < 0;
+
+            const sellingPrice = item.harga_jual_deal || item.product_data.harga_jual; 
+            
+            const itemBaseTotal = absQty * sellingPrice;
+            const itemDiscount = absQty * item.disc_item;
+            
+            totalItemsQty += item.qty;
+            
+            const taxableBase = itemBaseTotal - itemDiscount;
+
+            let itemTax = 0;
+            const taxRate = 0.11; 
+
+            if (item.product_data.tax_type === 'exclude') {
+                itemTax = taxableBase * taxRate; 
+            } else if (item.product_data.tax_type === 'include') {
+                itemTax = taxableBase * (taxRate / (1 + taxRate)); 
+            }
+            
+            const sign = isRetur ? -1 : 1;
+            
+            subtotalAmount += (itemBaseTotal * sign);
+            totalDiscountAmount += (itemDiscount * sign); 
+            taxAmount += (itemTax * sign);
+            grandTotalAmount += ((taxableBase + itemTax) * sign);
+        }
+
+        $('#totalItemsQty').text(totalItemsQty);
+        $('#subtotalAmount').text(subtotalAmount.toFixed(2));
+        $('#totalDiscountAmount').text(Math.abs(totalDiscountAmount).toFixed(2)); 
+        $('#taxAmount').text(taxAmount.toFixed(2));
+        $('#grandTotalAmount').text(grandTotalAmount.toFixed(2));
+        $('#grandTotalText').text(grandTotalAmount.toFixed(2)); 
+        $('#grandTotalDisplay').val(grandTotalAmount.toFixed(2));
+
+        updateChangeDue();
+        $('#processPayment').prop('disabled', grandTotalAmount === 0); 
+        $('#clearTransactionBtn').prop('disabled', totalItemsQty === 0 && grandTotalAmount === 0);
+    }
+
+
+
+    // GANTI SELURUH FUNGSI updateTransactionTable INI
+    function updateTransactionTable() {
+        const tbody = $('#currentTransactionTable tbody');
+        tbody.empty();
+        
+        // Pastikan header kolom hanya ada 6: Product, Qty, Price, Disc. Item, Subtotal, Actions
+        const thead = $('#currentTransactionTable thead tr');
+        // Hapus kolom tambahan 'Rt' jika ada
+        if (thead.find('th').length === 7) { 
+             thead.find('th:last').remove();
+        }
+    
+        for (const productId in transactionItems) {
+            const item = transactionItems[productId];
+            const sellingPrice = item.harga_jual_deal || item.product_data.harga_jual; 
+            
+            // Qty yang ditampilkan di input field selalu POSITIF (Absolut)
+            const isRetur = item.qty < 0;
+            const absQty = Math.abs(item.qty);
+    
+            // Tombol menampilkan AKSI YANG BISA DILAKUKAN
+            const buttonClass = isRetur ? 'btn-success' : 'btn-warning'; // Merah saat sudah Retur, Kuning untuk aksi 'Rt'
+            const buttonText = isRetur ? 'Beli' : 'Rt'; // Tombol 'Rt' (untuk Retur) atau 'Beli' (untuk membatalkan Retur)
+            
+            // Kalkulasi Subtotal
+            const itemBaseTotal = (absQty * sellingPrice) - (absQty * item.disc_item);
+            const itemSubtotal = (itemBaseTotal * (isRetur ? -1 : 1)).toFixed(2);
+            
+            tbody.append(`
+                <tr data-product-id="${productId}" class="${isRetur ? 'table-warning' : ''}">
+                    <td>${item.nama_barang}</td>
+                    <td class="text-center">
+                        <input type="number" 
+                               class="form-control form-control-sm item-qty-input" 
+                               value="${absQty}" 
+                               min="1" 
+                               data-product-id="${productId}" 
+                               style="width: 70px; display: inline-block;">
+                    </td>
+                    <td>${parseFloat(sellingPrice).toFixed(2)}</td>
+                    <td>
+                        <input type="number" step="0.01" 
+                               class="form-control form-control-sm item-discount" 
+                               value="${item.disc_item.toFixed(2)}" 
+                               min="0" 
+                               data-product-id="${productId}" 
+                               style="width: 80px;">
+                    </td>
+                    <td class="text-end fw-bold">${itemSubtotal}</td>
+                    <td class="d-flex gap-1">
+                        <button class="btn btn-sm ${buttonClass} btn-toggle-retur" data-product-id="${productId}">
+                            ${buttonText}
+                        </button>
+                        <button class="btn btn-danger btn-sm btn-remove-item" data-product-id="${productId}">X</button>
+                    </td>
+                </tr>
+            `);
+        }
+        calculateTotals();
+    }
+
+
+    // GANTI FUNGSI updateTransactionTable_old TIDAK PERLU KARENA SUDAH ADA updateTransactionTable YANG BARU
+    function updateTransactionTable_old() {
+        const tbody = $('#currentTransactionTable tbody');
+        tbody.empty();
+        
+        const thead = $('#currentTransactionTable thead tr');
+        // Tambahkan header kolom 'Rt' jika belum ada
+        if (thead.find('th').length === 6) {
+             thead.append('<th>Rt</th>');
+        }
+
+        for (const productId in transactionItems) {
+            const item = transactionItems[productId];
+            const sellingPrice = item.harga_jual_deal || item.product_data.harga_jual; 
+            
+            const isRetur = item.qty < 0;
+            const absQty = Math.abs(item.qty);
+
+            const buttonClass = isRetur ? 'btn-danger' : 'btn-success';
+            const buttonText = isRetur ? 'RETUR' : 'Beli';
+            
+            const itemBaseTotal = (absQty * sellingPrice) - (absQty * item.disc_item);
+            const itemSubtotal = (itemBaseTotal * (isRetur ? -1 : 1)).toFixed(2);
+            
+            tbody.append(`
+                <tr data-product-id="${productId}" class="${isRetur ? 'table-warning' : ''}">
+                    <td>${item.nama_barang}</td>
+                    <td class="text-center">
+                        <input type="number" 
+                               class="form-control form-control-sm item-qty-input" 
+                               value="${absQty}" 
+                               min="1" 
+                               data-product-id="${productId}" 
+                               style="width: 70px; display: inline-block;">
+                    </td>
+                    <td>${parseFloat(sellingPrice).toFixed(2)}</td>
+                    <td>
+                        <input type="number" step="0.01" 
+                               class="form-control form-control-sm item-discount" 
+                               value="${item.disc_item.toFixed(2)}" 
+                               min="0" 
+                               data-product-id="${productId}" 
+                               style="width: 80px;">
+                    </td>
+                    <td class="text-end fw-bold">${itemSubtotal}</td>
+                    <td>
+                        <button class="btn btn-sm ${buttonClass} btn-toggle-retur" data-product-id="${productId}">
+                            ${buttonText}
+                        </button>
+                        <button class="btn btn-danger btn-sm btn-remove-item" data-product-id="${productId}">X</button>
+                    </td>
+                </tr>
+            `);
+        }
+        calculateTotals();
+    }
+
+
+    // --- FUNGSI ADD PRODUCT TO TRANSACTION (DENGAN OPEN VALUE) ---
+    function addProductToTransaction(product, qtyToUse) {
+        const productId = product.id;
+        const qty = qtyToUse || 1;
+        
+        // --- LOGIKA OPEN VALUE (HARGA JUAL = 0) START ---
+        let finalPrice = parseFloat(product.harga_jual);
+        const is_open_value = finalPrice === 0.00 || finalPrice === 0;
+        
+        if (is_open_value) {
+            let promptMessage = `INPUT HARGA untuk "${product.nama_barang}":`;
+            
+            if (qty < 0) {
+                promptMessage = `RETUR ITEM OPEN VALUE. Masukkan HARGA JUAL ASLI item "${product.nama_barang}":`;
+            }
+            
+            let newPriceInput = prompt(promptMessage);
+            let newPrice = parseFloat(newPriceInput);
+    
+            if (isNaN(newPrice) || newPrice <= 0 || !newPriceInput) {
+                alert("Input harga tidak valid atau dibatalkan.");
+                return; 
+            }
+            
+            finalPrice = newPrice;
+            product.nama_barang_snapshot = `${product.nama_barang} [Rp ${finalPrice.toLocaleString('id-ID')}]`;
+        } 
+        // --- LOGIKA OPEN VALUE END ---
+        
+        // 2. LOGIKA KERANJANG
+        if (transactionItems[productId]) { 
+            transactionItems[productId].qty += qty;
+            
+            if (transactionItems[productId].qty === 0) {
+                delete transactionItems[productId];
+            } 
+    
+        } else if (qty !== 0) {
+            transactionItems[productId] = {
+                product_data: product, 
+                qty: qty, 
+                disc_item: 0,
+                harga_jual_deal: finalPrice,
+                nama_barang: product.nama_barang_snapshot || product.nama_barang
+            };
+            
+            if (qty < 0) {
+                if (!confirm(`Item "${transactionItems[productId].nama_barang}" akan diretur dengan Qty ${Math.abs(qty)}. Lanjutkan?`)) {
+                    delete transactionItems[productId];
+                    return;
+                }
+            }
+        }
+        
+        // 3. Update Tampilan
+        updateTransactionTable();
+        $('#productSearch').val('').focus(); 
+        $('#searchResults').empty();
+    }
+
+
+    function updateChangeDue() {
+        const grandTotal = parseFloat($('#grandTotalDisplay').val()) || 0; 
+        const amountPaid = parseFloat($('#amountPaid').val()) || 0;
+        $('#changeDue').val((amountPaid - grandTotal).toFixed(2));
+    }
+
+    // --- EVENT LISTENERS ---
+    $(document).ready(function() {
+        // Fetch payment methods dynamically
+        $.ajax({
+            url: 'api/get_payment_methods.php',
+            method: 'GET',
+            dataType: 'json',
+            success: function(response) {
+                const paymentMethodSelect = $('#paymentMethod');
+                paymentMethodSelect.empty(); // Clear existing options
+                response.forEach(method => {
+                    const optionValue = method.toLowerCase().replace(/[^a-z0-9]/g, ''); // Convert to a valid value (e.g., "TAG-RS" -> "tagrs")
+                    const optionText = method;
+                    paymentMethodSelect.append(new Option(optionText, optionValue));
+                });
+                paymentMethodSelect.val('cash').change(); // Select 'cash' by default, or the first option if 'cash' isn't available
+            },
+            error: function() {
+                console.error("Error fetching payment methods.");
+                // Fallback to hardcoded options if API fails
+                const paymentMethodSelect = $('#paymentMethod');
+                paymentMethodSelect.empty();
+                paymentMethodSelect.append(new Option('Cash', 'cash'));
+                paymentMethodSelect.append(new Option('QRIS', 'qris'));
+                paymentMethodSelect.append(new Option('Transfer', 'transfer'));
+                paymentMethodSelect.val('cash').change();
+            }
+        });
+
+        updateCashDisplay(); 
+        if (typeof fetchLastInvoiceNo === 'function') {
+            fetchLastInvoiceNo(); 
+        }
+
+        $('#cashRegisterFooter').on('click', function() { showCashDetails(); });
+        $('#btnQuickCashFlow').on('click', function() {
+            const cfModal = new bootstrap.Modal(document.getElementById('quickCashFlowModal'));
+            cfModal.show();
+            setTimeout(() => { $('#cfNominal').focus(); }, 500);
+        });
+
+        $('#saveInitialCashBtn').on('click', function() {
+            let newCash = parseFloat($('#initialCashAmount').val());
+            if (isNaN(newCash) || newCash < 0) { alert('Invalid amount.'); return; }
+            alert('Fitur update modal ke database belum terhubung.');
+            bootstrap.Modal.getInstance(document.getElementById('initialCashModal')).hide();
+        });
+
+        $('#clearTransactionBtn').on('click', function() {
+            if (Object.keys(transactionItems).length > 0 && confirm("Batalkan semua transaksi?")) {
+                transactionItems = {}; updateTransactionTable(); 
+                $('#amountPaid').val('0.00'); updateChangeDue();
+            }
+        });
+
+        // --- HANDLER F3 SUBMIT ---
+        $('#quickCashFlowForm').on('submit', function(e) {
+            e.preventDefault();
+            const formData = $(this).serialize();
+            
+            $.ajax({
+                type: 'POST',
+                url: 'api/cash_flow_save.php',
+                data: formData,
+                dataType: 'json',
+                success: function(response) {
+                    if (response.status === 'success') {
+                        bootstrap.Modal.getInstance(document.getElementById('quickCashFlowModal')).hide();
+                        $('#quickCashFlowForm')[0].reset();
+                        updateCashDisplay();
+                        alert('Data Cash Flow berhasil disimpan!');
+                    } else {
+                        alert('Gagal: ' + response.message);
+                    }
+                },
+                error: function() {
+                    alert('Terjadi kesalahan koneksi saat menyimpan Cash Flow.');
+                }
+            });
+        });
+        
+        
+        // --- EVENT LISTENER BARU: UNTUK TOMBOL RETUR (TOGGLE RETUR) ---
+        $('#currentTransactionTable tbody').on('click', '.btn-toggle-retur', function() {
+            const productId = $(this).data('product-id');
+            let item = transactionItems[productId];
+            
+            if (!item) return;
+
+            const isCurrentlyRetur = item.qty < 0;
+            let newQty = Math.abs(item.qty);
+            
+            if (!isCurrentlyRetur) {
+                // Aksi 'Rt' diklik: Item dari Beli -> Retur
+                if (!confirm(`Konfirmasi: Jadikan item "${item.nama_barang}" sebagai RETUR?`)) { return; }
+                newQty = newQty * -1; // Jadikan negatif
+            } else {
+                // Aksi 'Beli' diklik: Item dari Retur -> Beli
+                newQty = Math.abs(newQty); // Jadikan positif
+            }
+            
+            item.qty = newQty;
+            updateTransactionTable(); 
+        });
+        
+        
+        // --- LOGIKA TOMBOL RETUR (TOGGLE) ---
+        $('#currentTransactionTable tbody').on('click', '.btn-toggle-retur-old', function() {
+            const productId = $(this).data('product-id');
+            let item = transactionItems[productId];
+            
+            if (!item) return;
+
+            const isCurrentlyRetur = item.qty < 0;
+            let newQty = Math.abs(item.qty);
+            
+            if (!isCurrentlyRetur) {
+                if (!confirm(`Konfirmasi: Jadikan item "${item.nama_barang}" sebagai RETUR?`)) { return; }
+                newQty = newQty * -1; 
+            } else {
+                newQty = Math.abs(newQty); 
+            }
+            
+            item.qty = newQty;
+            updateTransactionTable(); 
+        });
+
+
+        // --- LOGIKA QTY INPUT (Hanya Nilai Absolut) ---
+        $('#currentTransactionTable tbody').on('change', '.item-qty-input', function() {
+            const productId = $(this).data('product-id');
+            let newAbsQty = Math.abs(parseFloat($(this).val())); 
+            
+            let item = transactionItems[productId];
+            if (!item || isNaN(newAbsQty) || newAbsQty === 0) {
+                if (newAbsQty === 0) delete transactionItems[productId];
+                updateTransactionTable();
+                return;
+            }
+
+            const isRetur = item.qty < 0;
+            let finalQty = isRetur ? (newAbsQty * -1) : newAbsQty;
+            
+            item.qty = finalQty;
+            updateTransactionTable();
+        });
+
+
+        // --- EVENT LISTENER UNTUK PERUBAHAN DISKON (DISC. ITEM) ---
+        $('#currentTransactionTable tbody').on('change', '.item-discount', function() {
+            const productId = $(this).data('product-id');
+            let newDisc = parseFloat($(this).val());
+
+            if (isNaN(newDisc) || newDisc < 0) {
+                newDisc = 0;
+                $(this).val(newDisc.toFixed(2));
+            }
+            
+            if (transactionItems[productId]) {
+                transactionItems[productId].disc_item = newDisc;
+                updateTransactionTable();
+            }
+        });
+        
+        // --- EVENT LISTENER UNTUK TOMBOL REMOVE ITEM (X) ---
+        $('#currentTransactionTable tbody').on('click', '.btn-remove-item', function() {
+            const productId = $(this).data('product-id');
+            if (confirm(`Hapus item ${transactionItems[productId].nama_barang} dari transaksi?`)) {
+                delete transactionItems[productId];
+                updateTransactionTable();
+            }
+        });
+
+
+        // --- FUNGSI PENDUKUNG: Mengambil data produk berdasarkan PLU/Barcode ---
+        function getSingleProduct(plu) {
+            return new Promise((resolve, reject) => {
+                $.ajax({
+                    url: 'api/product_data.php?query=' + plu,
+                    method: 'GET',
+                    dataType: 'json',
+                    success: function(res) {
+                        if (res.status === 'success' && res.data && res.data.length > 0) {
+                            resolve(res.data[0]); 
+                        } else {
+                            reject('Product not found');
+                        }
+                    },
+                    error: reject
+                });
+            });
+        }
+
+        // --- FUNGSI BARU: Mengelola Input Enter/Beli Cepat (DENGAN QTY MULTIPLIER) ---
+        function handleScanInput(fullInput) {
+            let qty = 1;
+            let finalPlu = fullInput.trim();
+            
+            if (!finalPlu) return;
+
+            // 1. Logika QTY Multiplier: Cek format QTY * PLU/KODE
+            const match = finalPlu.match(/^(\s*[\d,.]+)\s*[xX*]\s*(.+)$/);
+            
+            if (match) {
+                qty = parseFloat(match[1].replace(',', '.'));
+                finalPlu = match[2].trim();
+            }
+            
+            if (qty <= 0) { 
+                alert("Kuantitas harus positif saat Quick Scan. Gunakan tombol 'RETUR' di tabel untuk Retur.");
+                return; 
+            }
+            
+            // 2. Ambil data produk
+            getSingleProduct(finalPlu)
+                .then(product => {
+                    addProductToTransaction(product, qty);
+                })
+                .catch(error => {
+                    alert(`Produk dengan kode ${finalPlu} tidak ditemukan.`);
+                });
+        }
+        
+        // --- LISTENER ENTER (Menghubungkan Beli Cepat) ---
+        $('#productSearch').on('keypress', function(e) {
+            if (e.which === 13) { 
+                e.preventDefault();
+                handleScanInput($(this).val());
+                $(this).val(''); 
+            }
+        });
+
+
+        // --- PRODUCT SEARCH (Live Search) ---
+        $('#productSearch').on('keyup', function(e) {
+            const val = $(this).val();
+            if (['ArrowDown','ArrowUp','Enter'].includes(e.key)) return;
+            
+            let term = val; quickQuantity = 1;
+            const match = val.match(/^(\d+)[*xX](.*)$/);
+            if (match && !isNaN(parseInt(match[1]))) { quickQuantity = parseInt(match[1]); term = match[2].trim(); }
+
+            if (term.length < 2) { $('#productSearchResults').hide().empty(); return; }
+
+            $.ajax({
+                url: 'api/product_search.php', method: 'GET', data: { search: term }, dataType: 'json',
+                success: function(res) {
+                    const div = $('#productSearchResults').empty();
+                    if (res.status === 'success' && res.data.length > 0) {
+                        const qLbl = quickQuantity > 1 ? ` (${quickQuantity}x)` : '';
+                        res.data.forEach(p => div.append(`<a href="#" class="list-group-item list-group-item-action" data-product='${JSON.stringify(p)}'>${p.nama_barang} - Rp ${parseFloat(p.harga_jual).toFixed(2)} ${qLbl}</a>`));
+                        div.show();
+                    } else { div.hide(); }
+                }
+            });
+        });
+
+        // Navigasi Arrow & Enter di Search Results
+        $('#productSearch').on('keydown', function(e) {
+             const div = $('#productSearchResults'), items = div.find('a');
+             let active = div.find('a.active');
+             if (items.length === 0 || div.is(':hidden')) return;
+
+             if (e.key === 'ArrowDown') { e.preventDefault(); active.length ? (active.removeClass('active').next().addClass('active')) : items.first().addClass('active'); }
+             else if (e.key === 'ArrowUp') { e.preventDefault(); active.length ? (active.removeClass('active').prev().addClass('active')) : items.last().addClass('active'); }
+             else if (e.key === 'Enter') { e.preventDefault(); (active.length ? active : items.first()).trigger('click'); }
+        });
+
+        $('#productSearchResults').on('click', 'a', function(e) {
+            e.preventDefault();
+            addProductToTransaction(JSON.parse($(this).attr('data-product')), quickQuantity);
+            $('#productSearch').val(''); $('#productSearchResults').hide().empty(); quickQuantity = 1;
+        });
+
+        $('#amountPaid').on('keyup change', updateChangeDue);
+
+        // --- PROCESS PAYMENT ---
+        $('#processPayment').on('click', function(e) {
+            e.preventDefault(); 
+            const grandTotal = parseFloat($('#grandTotalDisplay').val());
+            const amountPaid = parseFloat($('#amountPaid').val());
+            
+            if (Object.keys(transactionItems).length === 0) return alert('No items.');
+            
+            if (grandTotal > 0 && amountPaid < grandTotal) return alert('Jumlah Bayar Kurang dari Grand Total.');
+            if (grandTotal < 0 && amountPaid > 0) return alert('Bayar harus Rp 0 untuk Transaksi Retur Penuh.');
+
+            const orderData = {
+                shift_id: null, metode_bayar: $('#paymentMethod').val(), bayar: amountPaid, kembali: parseFloat($('#changeDue').val()),
+                items: Object.values(transactionItems).map(i => {
+                    const absQty = Math.abs(i.qty);
+                    const isRetur = i.qty < 0;
+                    
+                    return {
+                        product_id: i.product_data.id, 
+                        nama_barang_snapshot: i.nama_barang || i.product_data.nama_barang, 
+                        harga_modal_snapshot: i.product_data.harga_modal,
+                        qty: i.qty, 
+                        satuan: i.product_data.satuan_kecil, 
+                        harga_jual_deal: i.harga_jual_deal, 
+                        diskon_item: i.disc_item,
+                        // Subtotal per item harus dihitung berdasarkan Qty final (termasuk negatif)
+                        subtotal: (i.qty * i.harga_jual_deal - (isRetur ? (absQty * i.disc_item) * -1 : i.disc_item)) 
+                    };
+                }),
+                subtotal_barang: parseFloat($('#subtotalAmount').text()), diskon_total: parseFloat($('#totalDiscountAmount').text()),
+                pajak_ppn: parseFloat($('#taxAmount').text()), grand_total: grandTotal
+            };
+            
+            const $btn = $(this).prop('disabled', true).text('Processing...');
+            $.ajax({
+                type: 'POST', url: 'api/order_save.php', data: JSON.stringify(orderData), contentType: 'application/json', dataType: 'json',
+                success: function(res) {
+                    $btn.prop('disabled', false).text('Process Payment (F10)');
+                    if (res.status === 'success') {
+                        if (orderData.metode_bayar === 'tunai') updateCashDisplay(); 
+                        lastInvoiceNo = res.no_invoice; $('#reprintLastInvoiceBtn').prop('disabled', false); printInvoice(lastInvoiceNo);
+                        transactionItems = {}; updateTransactionTable(); $('#amountPaid').val('0.00'); updateChangeDue();
+                    } else alert('Failed: ' + res.message);
+                },
+                error: function() { $btn.prop('disabled', false).text('Process Payment (F10)'); alert('Error occurred.'); }
+            });
+        });
+
+        $('#reprintLastInvoiceBtn').on('click', function() { printInvoice(lastInvoiceNo); });
+
+        // --- DATATABLE PRODUCT MODAL ---
+        const productListModal = new bootstrap.Modal(document.getElementById('productListModal'));
+        $('#viewProductsBtn').on('click', function() {
+            if ($.fn.DataTable.isDataTable('#productListTable')) { productDataTable.destroy(); $('#productListTable tbody').empty(); }
+            const tbody = $('#productListTable tbody').html('<tr><td colspan="4" class="text-center">Loading...</td></tr>');
+            productListModal.show();
+            $.ajax({
+                url: 'api/product_data.php', method: 'GET', dataType: 'json',
+                success: function(res) {
+                    tbody.empty();
+                    if (res.status === 'success' && res.data.length) {
+                        res.data.forEach(p => tbody.append(`<tr class="product-row" data-product='${JSON.stringify(p)}'><td>${p.barcode||p.plu||'-'}</td><td>${p.nama_barang}</td><td>${parseFloat(p.harga_jual).toFixed(2)}</td><td>${parseFloat(p.stok_base)}</td></tr>`));
+                        productDataTable = $('#productListTable').DataTable({ pageLength: 10 });
+                    } else tbody.html('<tr><td colspan="4">No products.</td></tr>');
+                },
+                error: function() { tbody.html('<tr><td colspan="4">Failed to load.</td></tr>'); }
+            });
+        });
+        $('#productListTable tbody').on('click', 'tr.product-row', function() {
+            addProductToTransaction(JSON.parse($(this).data('product')), 1); productListModal.hide();
+        });
+        calculateTotals();
+        
+        
+        // --- KEYBOARD SHORTCUTS (KEMBALI KE SEMULA) ---
+        $(document).on('keydown', function(e) {
+            if (e.key === 'F1') { e.preventDefault(); $('#productSearch').focus(); }
+            else if (e.key === 'F2') { e.preventDefault(); showCashDetails(); }
+            else if (e.key === 'F3') { 
+                e.preventDefault(); 
+                const cfModal = new bootstrap.Modal(document.getElementById('quickCashFlowModal'));
+                cfModal.show();
+                setTimeout(() => { $('#cfNominal').focus(); }, 500);
+            }
+            // --- START: TAMBAHAN F4 (Report Category) ---
+            else if (e.key === 'F4') {
+                e.preventDefault(); 
+                // Mengarahkan ke halaman reports.html dan otomatis membuka collapse category
+                window.location.href = 'index.php?view=reports#categoryReport';
+            }
+            // --- END: TAMBAHAN F4 ---
+            else if (e.key === 'Escape') {
+                 if (!$('.modal.show').length && Object.keys(transactionItems).length > 0) {
+                    e.preventDefault(); $('#clearTransactionBtn').trigger('click');
+                 }
+            }
+            else if (e.key === 'F8') {
+                e.preventDefault(); 
+                const sel = $('#paymentMethod');
+                sel.prop('selectedIndex', (sel.prop('selectedIndex') + 1) % sel.find('option').length).trigger('change');
+            }
+            else if (e.key === 'F9') {
+                e.preventDefault(); 
+                $('#amountPaid').focus();
+                // Mengisi Amount Paid sama dengan Grand Total
+                $('#amountPaid').val(parseFloat($('#grandTotalDisplay').val()).toFixed(2)).trigger('change');
+            }
+            else if (e.key === 'F10') {
+                e.preventDefault(); 
+                if (!$('#processPayment').prop('disabled')) $('#processPayment').trigger('click');
+            }
+        });
+        
+    });
+</script>
+</body>
+</html>

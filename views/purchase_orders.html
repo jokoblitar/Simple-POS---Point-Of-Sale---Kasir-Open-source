@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Purchase Order Management - Simple POS</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- DataTables CSS -->
+    <link href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+</head>
+<body>
+    <div class="container mt-5">
+        <div class="row mb-3">
+            <div class="col">
+                <h3>Purchase Order Management</h3>
+            </div>
+            <div class="col text-end">
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#purchaseOrderModal">
+                    Add Purchase Order
+                </button>
+            </div>
+        </div>
+
+        <table id="purchaseOrdersTable" class="table table-striped table-bordered" style="width:100%">
+            <thead>
+                <tr>
+                    <th>PO Number</th>
+                    <th>Supplier</th>
+                    <th>PO Date</th>
+                    <th>Total Amount</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+        <div class="mt-3">
+            <a href="index.php?view=dashboard" class="btn btn-secondary">Back to Dashboard</a>
+        </div>
+    </div>
+
+    <!-- Purchase Order Modal -->
+    <div class="modal fade" id="purchaseOrderModal" tabindex="-1" aria-labelledby="purchaseOrderModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-xl"> <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="purchaseOrderModalLabel">Add/Edit Purchase Order</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="purchaseOrderForm">
+                        <input type="hidden" id="purchaseOrderId" name="id">
+                        
+                        <div class="row"> <div class="col-md-4 border-end"> 
+                                <h5>Detail PO</h5>
+                                <div class="mb-3">
+                                    <label for="supplier_id" class="form-label">Supplier</label>
+                                    <select class="form-select" id="supplier_id" name="supplier_id" required>
+                                        </select>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="no_po" class="form-label">PO Number</label>
+                                    <input type="text" class="form-control" id="no_po" name="no_po" required>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="tanggal_po" class="form-label">PO Date</label>
+                                    <input type="date" class="form-control" id="tanggal_po" name="tanggal_po" required>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="status" class="form-label">Status</label>
+                                    <select class="form-select" id="status" name="status">
+                                        <option value="pending">Pending</option>
+                                        <option value="completed">Completed</option>
+                                        <option value="cancelled">Cancelled</option>
+                                    </select>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="total_amount" class="form-label">Total Amount</label>
+                                    <input type="text" class="form-control fw-bold fs-5" id="total_amount" name="total_amount" value="0.00" readonly>
+                                </div>
+                                
+                                <button type="submit" class="btn btn-primary w-100 mt-3">Save Purchase Order</button>
+                            </div>
+
+                            <div class="col-md-8">
+                                <h5>Purchase Order Items</h5>
+                                <div class="mb-3">
+                                    <label for="product_search" class="form-label">Search Product</label>
+                                    <div class="input-group">
+                                        <input type="text" class="form-control" id="product_search" placeholder="Type product name or barcode">
+                                        </div>
+                                    <div id="product_search_results" class="list-group position-absolute w-50 z-1000" style="z-index: 1000;">
+                                        </div>
+                                </div>
+
+                                <div class="table-responsive">
+                                    <table class="table table-bordered table-sm" id="purchaseOrderItemsTable">
+                                        <thead class="table-dark">
+                                            <tr>
+                                                <th>Product</th>
+                                                <th style="width: 15%">Quantity</th>
+                                                <th style="width: 20%">Unit Price</th>
+                                                <th style="width: 20%">Subtotal</th>
+                                                <th style="width: 10%">Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div> </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    
+    
+    
+    <!-- jQuery -->
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- DataTables JS -->
+    <script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.7/js/dataTables.bootstrap5.min.js"></script>
+
+    <script>
+        $(document).ready(function() {
+            var table = $('#purchaseOrdersTable').DataTable({
+                "processing": true,
+                "serverSide": true,
+                "ajax": {
+                    "url": "api/purchase_order_data.php",
+                    "type": "POST",
+                    "cache": false,
+                    "error": function (xhr, error, code) {
+                        console.log("DataTables Error:", error);
+                    }
+                },
+                "columns": [
+                    { "data": "no_po" },
+                    { "data": "nama_supplier" }, // Assuming API returns supplier name
+                    { "data": "tanggal_po" },
+                    { "data": "total_amount" },
+                    { "data": "status" },
+                    { 
+                        "data": null, 
+                        "defaultContent": '<button class="btn btn-sm btn-info btn-edit">Edit</button> <button class="btn btn-sm btn-danger btn-delete">Delete</button>',
+                        "orderable": false
+                    }
+                ]
+            });
+
+            // Function to load suppliers into dropdown
+            function loadSuppliers() {
+                $.ajax({
+                    url: 'api/supplier_data.php', // Using existing supplier_data.php for a simple list
+                    type: 'POST', // Use POST method to fetch data
+                    data: {
+                        draw: 1, // Required by DataTables, but here we just need all
+                        start: 0,
+                        length: -1 // Get all records
+                    },
+                    dataType: 'json',
+                    success: function(response) {
+                        var supplierSelect = $('#supplier_id');
+                        supplierSelect.empty();
+                        supplierSelect.append('<option value="">Select Supplier</option>');
+                        if (response.data && response.data.length > 0) {
+                            response.data.forEach(supplier => {
+                                supplierSelect.append(`<option value="${supplier.id}">${supplier.nama_supplier}</option>`);
+                            });
+                        }
+                    }
+                });
+            }
+
+            // Load suppliers when modal is shown
+            $('#purchaseOrderModal').on('show.bs.modal', function () {
+                loadSuppliers();
+            });
+
+            // Handle Add/Edit form submission
+            $('#purchaseOrderForm').on('submit', function(e) {
+                e.preventDefault();
+
+                var isEdit = $('#purchaseOrderId').val() !== '';
+
+                $.ajax({
+                    type: 'POST',
+                    url: 'api/purchase_order_save.php',
+                    data: $(this).serialize(),
+                    dataType: 'json',
+                    success: function(response) {
+                        if (response.status === 'success') {
+                            $('#purchaseOrderModal').modal('hide');
+                            if (isEdit) {
+                                table.ajax.reload(null, false);
+                            } else {
+                                table.ajax.reload(null, true);
+                            }
+                        } else {
+                            alert(response.message);
+                        }
+                    },
+                    error: function(xhr, status, error) {
+                        alert('An error occurred: ' + (xhr.responseJSON ? xhr.responseJSON.message : xhr.responseText));
+                    }
+                });
+            });
+
+            // Handle form clearing when modal is hidden
+            $('#purchaseOrderModal').on('hidden.bs.modal', function () {
+                $('#purchaseOrderForm')[0].reset();
+                $('#purchaseOrderId').val('');
+                $('#status').val('pending');
+                // Reset date input if needed, though reset() should handle it
+            });
+
+            // Handle Edit button click
+            $('#purchaseOrdersTable tbody').on('click', '.btn-edit', function () {
+                var data = table.row($(this).parents('tr')).data();
+                $('#purchaseOrderId').val(data.id);
+                $('#supplier_id').val(data.supplier_id);
+                $('#no_po').val(data.no_po);
+                $('#tanggal_po').val(data.tanggal_po); // Ensure date format matches input type="date"
+                $('#total_amount').val(data.total_amount);
+                $('#status').val(data.status);
+                $('#purchaseOrderModal').modal('show');
+            });
+
+            // Handle Delete button click
+            $('#purchaseOrdersTable tbody').on('click', '.btn-delete', function () {
+                var data = table.row($(this).parents('tr')).data();
+                if(confirm('Are you sure you want to delete Purchase Order ' + data.no_po + '?')) {
+                    $.ajax({
+                        type: 'POST',
+                        url: 'api/purchase_order_delete.php',
+                        data: { id: data.id },
+                        dataType: 'json',
+                        success: function(response) {
+                            if (response.status === 'success') {
+                                table.ajax.reload(null, false);
+                            } else {
+                                alert(response.message);
+                            }
+                        },
+                        error: function(xhr, status, error) {
+                            alert('An error occurred: ' + (xhr.responseJSON ? xhr.responseJSON.message : xhr.responseText));
+                        }
+                    });
+                }
+            });
+
+            // --- New Purchase Order Item Logic ---
+            let purchaseOrderItems = []; // Array to hold selected products for the current PO
+
+            // Function to render/refresh the items table
+            function renderPurchaseOrderItemsTable() {
+                const $tbody = $('#purchaseOrderItemsTable tbody');
+                $tbody.empty();
+                if (purchaseOrderItems.length === 0) {
+                    $tbody.append('<tr><td colspan="5" class="text-center">No products added yet.</td></tr>');
+                    return;
+                }
+                purchaseOrderItems.forEach((item, index) => {
+                    const row = `
+                        <tr>
+                            <td>${item.nama_barang} <input type="hidden" name="items[${index}][product_id]" value="${item.product_id}"></td>
+                            <td><input type="number" step="0.01" class="form-control form-control-sm item-quantity" data-index="${index}" value="${item.quantity}" min="0.01"></td>
+                            <td><input type="number" step="0.01" class="form-control form-control-sm item-unit-price" data-index="${index}" value="${item.unit_price}" min="0.01"></td>
+                            <td><span class="item-subtotal">${parseFloat(item.subtotal).toFixed(2)}</span></td>
+                            <td><button type="button" class="btn btn-sm btn-danger remove-item-btn" data-index="${index}">Remove</button></td>
+                        </tr>
+                    `;
+                    $tbody.append(row);
+                });
+                calculateGrandTotal();
+            }
+
+            // Function to calculate grand total
+            function calculateGrandTotal() {
+                let grandTotal = 0;
+                purchaseOrderItems.forEach(item => {
+                    grandTotal += parseFloat(item.subtotal);
+                });
+                $('#total_amount').val(grandTotal.toFixed(2));
+            }
+
+            // Function to add a product to the items array
+            function addProductToItems(product) {
+                // Check if product already exists in items
+                const existingItemIndex = purchaseOrderItems.findIndex(item => item.product_id === product.id);
+                if (existingItemIndex > -1) {
+                    // Update quantity if exists
+                    purchaseOrderItems[existingItemIndex].quantity = (parseFloat(purchaseOrderItems[existingItemIndex].quantity) + 1).toFixed(2);
+                    purchaseOrderItems[existingItemIndex].subtotal = (parseFloat(purchaseOrderItems[existingItemIndex].quantity) * parseFloat(purchaseOrderItems[existingItemIndex].unit_price)).toFixed(2);
+                } else {
+                    // Add new product
+                    const newItem = {
+                        product_id: product.id,
+                        nama_barang: product.nama_barang,
+                        quantity: '1.00',
+                        unit_price: product.harga_modal, // Default to modal price
+                        subtotal: (1 * parseFloat(product.harga_modal)).toFixed(2)
+                    };
+                    purchaseOrderItems.push(newItem);
+                }
+                renderPurchaseOrderItemsTable();
+            }
+
+            // Product search functionality
+            let searchTimeout;
+            $('#product_search').on('keyup', function() {
+                clearTimeout(searchTimeout);
+                const searchTerm = $(this).val();
+                const $searchResults = $('#product_search_results');
+                $searchResults.empty();
+
+                if (searchTerm.length < 2) { // Only search if 2 or more characters
+                    $searchResults.hide();
+                    return;
+                }
+
+                searchTimeout = setTimeout(() => {
+                    $.ajax({
+                        url: 'api/product_search.php',
+                        type: 'GET',
+                        data: { search: searchTerm }, // <-- DIUBAH: Mengirim 'search'
+                        dataType: 'json',
+                        success: function(response) {
+                            $searchResults.empty();
+                            if (response.status === 'success' && response.data && response.data.length > 0) { // <-- DIUBAH: Mengharapkan 'data'
+                                response.data.forEach(product => { // <-- DIUBAH: Looping 'data'
+                                    const listItem = `
+                                        <a href="#" class="list-group-item list-group-item-action product-search-item" 
+                                           data-product-id="${product.id}" 
+                                           data-product-name="${product.nama_barang}"
+                                           data-product-price="${product.harga_modal}">
+                                            ${product.nama_barang} (${product.satuan_kecil}) - Stok: ${product.stok_base}
+                                        </a>
+                                    `;
+                                    $searchResults.append(listItem);
+                                });
+                                $searchResults.show();
+                            } else {
+                                $searchResults.append('<div class="list-group-item">No products found.</div>');
+                                $searchResults.show();
+                            }
+                        }
+                    });
+                }, 300); // 300ms debounce
+            });
+
+            // Handle selection from search results
+            $('#product_search_results').on('click', '.product-search-item', function(e) {
+                e.preventDefault();
+                const productId = $(this).data('product-id');
+                const productName = $(this).data('product-name');
+                const productPrice = $(this).data('product-price');
+
+                addProductToItems({
+                    id: productId,
+                    nama_barang: productName,
+                    harga_modal: productPrice
+                });
+                $('#product_search').val(''); // Clear search input
+                $('#product_search_results').empty().hide(); // Hide search results
+            });
+
+            // Handle "Add Product" button click (for manually adding if search is not used)
+            // This button might be redundant if search selection is primary
+            // $('#addProductBtn').on('click', function() {
+            //     // Logic to add a generic empty row or trigger search
+            // });
+
+            // Handle quantity and unit price changes
+            $('#purchaseOrderItemsTable tbody').on('change', '.item-quantity, .item-unit-price', function() {
+                const index = $(this).data('index');
+                let quantity = parseFloat($(`.item-quantity[data-index="${index}"]`).val());
+                let unitPrice = parseFloat($(`.item-unit-price[data-index="${index}"]`).val());
+
+                quantity = isNaN(quantity) ? 0 : quantity;
+                unitPrice = isNaN(unitPrice) ? 0 : unitPrice;
+
+                purchaseOrderItems[index].quantity = quantity.toFixed(2);
+                purchaseOrderItems[index].unit_price = unitPrice.toFixed(2);
+                purchaseOrderItems[index].subtotal = (quantity * unitPrice).toFixed(2);
+                
+                renderPurchaseOrderItemsTable(); // Re-render to update subtotals and grand total
+            });
+
+            // Handle item removal
+            $('#purchaseOrderItemsTable tbody').on('click', '.remove-item-btn', function() {
+                const index = $(this).data('index');
+                purchaseOrderItems.splice(index, 1);
+                renderPurchaseOrderItemsTable();
+            });
+
+            // Override form submission to include purchaseOrderItems
+            // Handle Add/Edit form submission
+            $('#purchaseOrderForm').off('submit').on('submit', function(e) {
+                e.preventDefault();
+
+                var isEdit = $('#purchaseOrderId').val() !== '';
+                const formData = new FormData(this);
+                
+                // Pastikan total amount terhitung sebelum disubmit
+                const totalAmount = parseFloat($('#total_amount').val());
+                if (totalAmount <= 0) {
+                     alert('Total amount harus lebih besar dari nol.');
+                     return;
+                }
+                
+                // Tambahkan data item PO ke FormData
+                formData.append('purchase_order_items', JSON.stringify(purchaseOrderItems));
+                formData.set('total_amount', totalAmount.toFixed(2)); // Set total amount final
+
+                // Dapatkan instance modal sebelum AJAX
+                const poModal = bootstrap.Modal.getInstance(document.getElementById('purchaseOrderModal'));
+
+
+                $.ajax({
+                    type: 'POST',
+                    url: 'api/purchase_order_save.php',
+                    data: formData,
+                    processData: false, 
+                    contentType: false, 
+                    dataType: 'json',
+                    success: function(response) {
+                        if (response.status === 'success') {
+                            const poModalElement = document.getElementById('purchaseOrderModal');
+                            const poModal = bootstrap.Modal.getInstance(poModalElement);
+
+                            // 1. TUTUP MODAL DENGAN CARA YANG STABIL
+                            if (poModal) {
+                                poModal.hide(); 
+                            } else {
+                                // Fallback
+                                $('#purchaseOrderModal').modal('hide'); 
+                            }
+                            
+                            // 2. Refresh DataTables
+                            if (isEdit) {
+                                table.ajax.reload(null, false);
+                            } else {
+                                // Untuk Add baru, refresh dan kembali ke halaman 1
+                                table.ajax.reload(null, true);
+                            }
+                            
+                            // 3. FIX KRITIS: FORCE CLEANUP MODAL BACKDROP
+                            // Lakukan cleanup manual setelah sedikit delay (500ms) untuk memastikan modal tertutup
+                            setTimeout(function() {
+                                // Hapus backdrop modal secara paksa (jika masih ada)
+                                $('.modal-backdrop').remove(); 
+                                // Hapus class modal-open dari body secara paksa (yang mengunci scroll)
+                                $('body').removeClass('modal-open'); 
+                            }, 500); // Delay 500ms
+
+                        } else {
+                            alert(response.message);
+                        }
+                    },
+                    error: function(xhr, status, error) {
+                        alert('An error occurred: ' + (xhr.responseJSON ? xhr.responseJSON.message : xhr.responseText));
+                    }
+                });
+            });
+
+            // Modify modal hidden handler to reset purchaseOrderItems
+            $('#purchaseOrderModal').on('hidden.bs.modal', function () {
+                $('#purchaseOrderForm')[0].reset();
+                $('#purchaseOrderId').val('');
+                $('#status').val('pending');
+                purchaseOrderItems = []; // Clear items when modal is hidden
+                renderPurchaseOrderItemsTable(); // Clear the table display
+                $('#product_search_results').empty().hide(); // Clear search results
+            });
+
+            // Modify Edit button click to load purchase order items
+            $('#purchaseOrdersTable tbody').on('click', '.btn-edit', function () {
+                var data = table.row($(this).parents('tr')).data();
+                $('#purchaseOrderId').val(data.id);
+                $('#supplier_id').val(data.supplier_id);
+                $('#no_po').val(data.no_po);
+                $('#tanggal_po').val(data.tanggal_po); // Ensure date format matches input type="date"
+                $('#total_amount').val(data.total_amount);
+                $('#status').val(data.status);
+
+                // Fetch purchase order items for the selected PO
+                $.ajax({
+                    url: 'api/purchase_order_data.php', // Will need modification to return items
+                    type: 'POST',
+                    data: { id: data.id, fetch_items: true }, // Indicate that items are needed
+                    dataType: 'json',
+                    success: function(response) {
+                        if (response.status === 'success' && response.data && response.data.length > 0) {
+                            // Assuming response.data will contain the PO details and a 'items' array
+                            // The API will need to be adjusted to return a single PO with its items
+                            // For now, let's assume response.data is the PO object and response.items is the array
+                            if (response.data[0] && response.data[0].items) { // Check if the structure is as expected for editing
+                                purchaseOrderItems = response.data[0].items.map(item => ({
+                                    product_id: item.product_id,
+                                    nama_barang: item.nama_barang,
+                                    quantity: parseFloat(item.quantity).toFixed(2),
+                                    unit_price: parseFloat(item.unit_price).toFixed(2),
+                                    subtotal: parseFloat(item.subtotal).toFixed(2)
+                                }));
+                                renderPurchaseOrderItemsTable();
+                            } else {
+                                purchaseOrderItems = [];
+                                renderPurchaseOrderItemsTable();
+                            }
+                        } else {
+                            purchaseOrderItems = [];
+                            renderPurchaseOrderItemsTable();
+                            // alert('Could not load purchase order items: ' + response.message);
+                        }
+                    },
+                    error: function(xhr, status, error) {
+                        alert('Error loading purchase order items: ' + (xhr.responseJSON ? xhr.responseJSON.message : xhr.responseText));
+                        purchaseOrderItems = [];
+                        renderPurchaseOrderItemsTable();
+                    }
+                });
+
+                $('#purchaseOrderModal').modal('show');
+            });
+        });
+
+    </script>
+</body>
+</html>

@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cash Flow Management - Simple POS</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- DataTables CSS -->
+    <link href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+</head>
+<body>
+    <div class="container mt-5">
+        <div class="row mb-3">
+            <div class="col">
+                <h3>Cash Flow Management</h3>
+            </div>
+            <div class="col text-end">
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#cashFlowModal">
+                    Add Cash Flow
+                </button>
+            </div>
+        </div>
+
+        <table id="cashFlowsTable" class="table table-striped table-bordered" style="width:100%">
+            <thead>
+                <tr>
+                    <th>Shift ID</th>
+                    <th>Type</th>
+                    <th>Nominal</th>
+                    <th>Description</th>
+                    <th>Time</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+        <div class="mt-3">
+            <a href="index.php?view=dashboard" class="btn btn-secondary">Back to Dashboard</a>
+        </div>
+    </div>
+
+    <!-- Cash Flow Modal -->
+    <div class="modal fade" id="cashFlowModal" tabindex="-1" aria-labelledby="cashFlowModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="cashFlowModalLabel">Add/Edit Cash Flow</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="cashFlowForm">
+                        <input type="hidden" id="cashFlowId" name="id">
+                        <div class="mb-3">
+                            <label for="jenis" class="form-label">Type</label>
+                            <select class="form-select" id="jenis" name="jenis" required>
+                                <option value="">Select Type</option>
+                                <option value="masuk_lain">Other Income</option>
+                                <option value="keluar_ops">Operational Expense</option>
+                                <option value="setor_bos">Deposit to Owner</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="nominal" class="form-label">Nominal</label>
+                            <input type="number" step="0.01" class="form-control" id="nominal" name="nominal" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="keterangan" class="form-label">Description</label>
+                            <input type="text" class="form-control" id="keterangan" name="keterangan">
+                        </div>
+                        <button type="submit" class="btn btn-primary">Save Cash Flow</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- jQuery -->
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- DataTables JS -->
+    <script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.7/js/dataTables.bootstrap5.min.js"></script>
+
+    <script>
+        $(document).ready(function() {
+            var table = $('#cashFlowsTable').DataTable({
+                "processing": true, // Aktifkan indikator loading agar user tahu sedang refresh
+                "serverSide": true,
+                "ajax": {
+                    "url": "api/cash_flow_data.php",
+                    "type": "POST", // Gunakan POST untuk menghindari caching browser yang agresif pada GET
+                    "cache": false,  // Paksa false untuk cache
+                    "error": function (xhr, error, code) {
+                        console.log("DataTables Error:", error);
+                    }
+                },
+                "columns": [
+                    { "data": "shift_id" },
+                    { "data": "jenis" },
+                    { "data": "nominal" },
+                    { "data": "keterangan" },
+                    { "data": "waktu" },
+                    { 
+                        "data": null, 
+                        "defaultContent": '<button class="btn btn-sm btn-info btn-edit">Edit</button> <button class="btn btn-sm btn-danger btn-delete">Delete</button>',
+                        "orderable": false
+                    }
+                ]
+            });
+
+            // Handle Add/Edit form submission
+            $('#cashFlowForm').on('submit', function(e) {
+                e.preventDefault();
+
+                // Cek apakah ini Edit atau Add berdasarkan ada tidaknya ID
+                var isEdit = $('#cashFlowId').val() !== '';
+
+                $.ajax({
+                    type: 'POST',
+                    url: 'api/cash_flow_save.php',
+                    data: $(this).serialize(),
+                    dataType: 'json',
+                    success: function(response) {
+                        if (response.status === 'success') {
+                            $('#cashFlowModal').modal('hide'); // Tutup modal segera
+
+                            // LOGIKA RELOAD:
+                            // Jika Edit: (null, false) -> Data refresh, posisi halaman TETAP.
+                            // Jika Add:  (null, true)  -> Data refresh, posisi halaman RESET ke awal (agar item baru terlihat).
+                            if (isEdit) {
+                                table.ajax.reload(null, false);
+                            } else {
+                                table.ajax.reload(null, true);
+                            }
+                        } else {
+                            alert(response.message);
+                        }
+                    },
+                    error: function(xhr, status, error) {
+                        alert('An error occurred: ' + (xhr.responseJSON ? xhr.responseJSON.message : xhr.responseText));
+                    }
+                });
+            });
+
+            // Handle form clearing when modal is hidden
+            $('#cashFlowModal').on('hidden.bs.modal', function () {
+                $('#cashFlowForm')[0].reset();
+                $('#cashFlowId').val('');
+            });
+
+            // Handle Edit button click
+            $('#cashFlowsTable tbody').on('click', '.btn-edit', function () {
+                var data = table.row($(this).parents('tr')).data();
+                $('#cashFlowId').val(data.id);
+                $('#jenis').val(data.jenis);
+                $('#nominal').val(data.nominal);
+                $('#keterangan').val(data.keterangan);
+                $('#cashFlowModal').modal('show');
+            });
+             
+            // Handle Delete button click
+            $('#cashFlowsTable tbody').on('click', '.btn-delete', function () {
+                var data = table.row($(this).parents('tr')).data();
+                if(confirm('Are you sure you want to delete this cash flow entry?')) {
+                    $.ajax({
+                        type: 'POST',
+                        url: 'api/cash_flow_delete.php',
+                        data: { id: data.id },
+                        dataType: 'json',
+                        success: function(response) {
+                            if (response.status === 'success') {
+                                setTimeout(function() {
+                                    // Saat delete, gunakan (null, false) agar user tetap di halaman tersebut
+                                    // Kecuali jika itu item terakhir di halaman tsb, DataTables akan otomatis handle
+                                    table.ajax.reload(null, false);
+                                }, 500); // Beri jeda 500ms
+                            } else {
+                                alert(response.message);
+                            }
+                        },
+                    });
+                }
+            });
+
+        });
+    </script>
+</body>
+</html>
